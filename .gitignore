@@ -8,3 +8,6 @@ __pycache__/
 .pytest_cache/
 .ruff_cache/
 SecureShop.zip
+.quality/
+SecureShop-Phase2.zip
+tmp/pdfs/

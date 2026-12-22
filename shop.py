@@ -10,7 +10,8 @@ from flask import Flask, abort, flash, g, redirect, render_template, request, se
 from flask_wtf import CSRFProtect
 from werkzeug.security import generate_password_hash
 
-from identity import install
+from identity import install, send_mail
+from policy import authorize, load_policy
 
 ROASTS = ("Light", "Medium", "Dark", "Decaf")
 BEANS = [
@@ -66,7 +67,7 @@ def field(key, limit=80):
 
 
 def create_app(folder=None):
-    app = Flask(__name__)
+    app = Flask(__name__, instance_path=str(Path(folder).resolve()) if folder else None)
     root = Path(folder or app.instance_path)
     initialize(root)
     secure = os.getenv("SHOP_HTTPS") == "1"
@@ -80,6 +81,7 @@ def create_app(folder=None):
         TRUSTED_HOSTS=["localhost", "127.0.0.1"],
     )
     app.config["MAIL"] = bool(os.getenv("SHOP_SMTP_HOST"))
+    app.config["ACCESS"] = load_policy(root)
     csrf = CSRFProtect(app)
     app.jinja_env.filters["money"] = lambda n: f"${n / 100:,.2f}"
 
@@ -89,6 +91,7 @@ def create_app(folder=None):
             return
         g.db = sqlite3.connect(root / "shop.db", timeout=8)
         g.db.row_factory = sqlite3.Row
+        g.db.execute("PRAGMA foreign_keys=ON")
         if request.method == "POST":
             g.db.execute("BEGIN IMMEDIATE")
             if any(len(v) > 1 for _, v in request.form.lists()):
@@ -108,21 +111,7 @@ def create_app(folder=None):
         if row and row["uid"] and not g.user:
             g.state = {}
             g.sid = None
-        if request.endpoint in (
-            "account",
-            "cart",
-            "add",
-            "newsletter",
-            "receipt",
-            "admin",
-            "security",
-            "key",
-        ):
-            if not g.user:
-                flash("Sign in to continue.")
-                return redirect("/login")
-            if request.endpoint == "admin" and not g.user["admin"]:
-                abort(403)
+        return authorize()
 
     @app.after_request
     def finish(r):
@@ -219,10 +208,16 @@ def create_app(folder=None):
     @app.post("/newsletter")
     def newsletter():
         code = "BEAN" + secrets.token_hex(5).upper()
-        g.db.execute(
+        inserted = g.db.execute(
             "INSERT OR IGNORE INTO coupons(code,percent,owner) VALUES(?,15,?)",
             (code, g.user["id"]),
         )
+        if inserted.rowcount and app.config["MAIL"]:
+            send_mail(
+                g.user["email"],
+                "Welcome to SecureShop",
+                f"Your personal 15% coupon is {code}. Use it once at checkout.",
+            )
         flash("Your newsletter offer is listed in your account.")
         return redirect("/account")
 
@@ -342,7 +337,9 @@ def create_app(folder=None):
                 "SELECT * FROM orders WHERE buyer=? ORDER BY id DESC", (uid,)
             ),
             offer=g.db.execute(
-                "SELECT * FROM coupons WHERE owner=?", (uid,)
+                """SELECT coupons.*, EXISTS(SELECT 1 FROM orders WHERE orders.code=coupons.code
+                   AND orders.buyer=coupons.owner) AS redeemed FROM coupons WHERE owner=?""",
+                (uid,),
             ).fetchone(),
         )
 
@@ -356,7 +353,10 @@ def create_app(folder=None):
                 if uid == g.user["id"]:
                     abort(403)
                 db("UPDATE users SET active=1-active WHERE id=? AND admin=0", (uid,))
-                db("DELETE FROM sessions WHERE uid=?", (uid,))
+                db(
+                    "DELETE FROM sessions WHERE uid=? OR json_extract(data,'$.pending')=?",
+                    (uid, uid),
+                )
             elif action == "product":
                 roast = field("roast")
                 if roast not in ROASTS:

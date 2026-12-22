@@ -1,7 +1,7 @@
 {% extends 'base.html' %}{% block body %}
 <h1>Hello, {{g.user.name}}</h1><section class="split"><div><div class="panel">
 <small>STORE CREDIT</small><h2>{{g.user.credit|money}}</h2>
-{% if offer %}Newsletter coupon · <strong>{{offer.code}}</strong> ({{offer.percent}}% once per account) {{'Disabled' if not offer.active}}
+{% if offer %}Newsletter coupon · <strong>{{offer.code}}</strong> ({{offer.percent}}% once per account) {{'Redeemed' if offer.redeemed else ('Disabled' if not offer.active else 'Available')}}
 {% else %}<form method="post" action="/newsletter">{{csrf()}}<button>Join newsletter for 15% off</button></form>{% endif %}</div>
 <div class="panel"><h2>Order history</h2>{% for o in orders %}<a class="line" href="/orders/{{o.id}}">#{{o.id}} · {{o.placed}} UTC <strong>{{o.total|money}}</strong></a>{% else %}<p>No orders yet. <a href="/">Shop coffee →</a></p>{% endfor %}</div></div>
 <div><div class="panel"><h2>Profile</h2><p>{{g.user.email}}</p><form method="post">{{csrf()}}<label>Name<input name="name" value="{{g.user.name}}" required maxlength="80"></label><label>Address<input name="address" value="{{g.user.address}}" required maxlength="160"></label><button>Save changes</button></form></div>

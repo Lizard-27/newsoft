@@ -20,17 +20,26 @@ def configure(app, csrf, rotate):
     )
 
     def client():
+        if not request.is_secure or request.host != "localhost:54321":
+            abort(403)
         return OneLogin_Saml2_Auth(
             {
                 "https": "on",
                 "http_host": request.host,
-                "server_port": "54321",
                 "script_name": request.path,
                 "get_data": request.args.copy(),
                 "post_data": request.form.copy(),
             },
             settings,
         )
+
+    @app.get("/metadata")
+    def metadata():
+        sp = client().get_settings()
+        xml = sp.get_sp_metadata()
+        if sp.validate_metadata(xml):
+            abort(503)
+        return xml, 200, {"Content-Type": "application/samlmetadata+xml"}
 
     @app.post("/sso")
     def sso():

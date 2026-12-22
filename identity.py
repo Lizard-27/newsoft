@@ -23,18 +23,16 @@ DUMMY = generate_password_hash(secrets.token_hex())
 UV = UserVerificationRequirement.REQUIRED
 
 
-def send_code(email, code):
+def send_mail(email, subject, body):
     host = os.getenv("SHOP_SMTP_HOST")
     if not host:
-        print(f"Local verification for {email} · {code}", flush=True)
+        print(f"Local verification for {email} - {body}", flush=True)
         return
     message = EmailMessage()
     message["From"] = os.environ["SHOP_SMTP_USER"]
     message["To"] = email
-    message["Subject"] = "SecureShop verification"
-    message.set_content(
-        f"Your code is {code}. It expires in five minutes. Never share this code."
-    )
+    message["Subject"] = subject
+    message.set_content(body)
     try:
         with smtplib.SMTP_SSL(
             host, 465, context=ssl.create_default_context(), timeout=6
@@ -59,7 +57,7 @@ def rotate(uid=None, **state):
 def risk(email, rhythm):
     history = g.db.execute(
         """SELECT ip,rhythm FROM events WHERE email=? AND risk IS NOT NULL
-                            ORDER BY at DESC LIMIT 20""",
+                            ORDER BY at DESC,rowid DESC LIMIT 20""",
         (email,),
     ).fetchall()
     flags = []
@@ -157,7 +155,12 @@ def install(app, csrf, field):
         if not user["totp"]:
             code = f"{secrets.randbelow(1000000):06}"
             g.state["code"] = code
-            send_code(email, code)
+            body = (
+                f"Your code is {code}. It expires in five minutes. Never share it."
+                if app.config["MAIL"]
+                else code
+            )
+            send_mail(email, "SecureShop verification", body)
         return redirect("/verify")
 
     @app.route("/verify", methods=["GET", "POST"])
@@ -196,7 +199,8 @@ def install(app, csrf, field):
 
     @app.post("/logout")
     def logout():
-        rotate()
+        g.db.execute("DELETE FROM sessions WHERE sid=?", (g.sid,))
+        g.sid = None
         session.clear()
         return redirect("/")
 
@@ -262,9 +266,12 @@ def install(app, csrf, field):
                         PublicKeyCredentialDescriptor(id=user["credential"])
                     ],
                 )
+            g.state["challenge_until"] = time.time() + 120
             g.state["challenge"] = base64.b64encode(opts.challenge).decode()
             return json.loads(webauthn.options_to_json(opts))
-        if not g.state.get("challenge"):
+        if not g.state.get("challenge") or time.time() >= g.state.pop(
+            "challenge_until", 0
+        ):
             abort(403)
         args = {
             "credential": request.get_json(),
