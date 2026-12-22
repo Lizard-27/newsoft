@@ -1,0 +1,11 @@
+{% extends 'base.html' %}{% block body %}<h1>{{'Review order' if review else 'Your cart'}}</h1>
+{% if items %}<section class="split"><div>{% for i in items %}<div class="panel"><div class="row"><h3>{{i.name}}</h3><strong>{{(i.price*i.qty)|money}}</strong></div><p>{{i.qty}} × {{i.price|money}}</p>
+{% if not review %}<div class="row"><form class="inline" method="post">{{csrf()}}<input type="hidden" name="action" value="update"><input type="hidden" name="id" value="{{i.id}}"><input type="number" name="quantity" min="0" max="10" aria-label="Quantity" value="{{i.qty}}"><button>Update</button></form>
+<form method="post">{{csrf()}}<input type="hidden" name="action" value="update"><input type="hidden" name="id" value="{{i.id}}"><button class="link" name="quantity" value="0">Remove</button></form></div>{% endif %}</div>{% endfor %}
+<a href="{{'/cart' if review else '/'}}">← {{'Edit cart' if review else 'Continue shopping'}}</a></div>
+<div class="panel"><h2>Order summary</h2>
+{% if not review %}<form method="post" class="inline">{{csrf()}}<input name="code" placeholder="Coupon code" aria-label="Coupon" maxlength="24"><button name="action" value="apply">{{'Replace' if code else 'Apply'}}</button></form>{% if code %}<form method="post">{{csrf()}}<button class="link" name="action" value="apply">Remove coupon</button></form>{% endif %}{% endif %}
+<p class="line">Subtotal <span>{{subtotal|money}}</span></p><p class="line">{{code or 'Discount'}} <span>−{{discount|money}}</span></p><h3 class="line">Total <span>{{total|money}}</span></h3><p>Available credit · {{g.user.credit|money}}</p>
+{% if not available %}<p>Reduce quantities or remove unavailable items.</p>{% elif total>g.user.credit %}<p>Insufficient credit. Remove an item to continue.</p>{% else %}
+<form method="post">{{csrf()}}{% if review %}<input type="hidden" name="token" value="{{review}}"><button name="action" value="pay">Pay {{total|money}} with credit</button>{% else %}<button name="action" value="review">Review order →</button>{% endif %}</form>{% endif %}</div></section>
+{% else %}<p>Your cart is empty.</p><a class="pill" href="/">Explore coffees</a>{% endif %}{% endblock %}

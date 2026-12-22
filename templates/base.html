@@ -1,0 +1,17 @@
+{% macro csrf() %}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% endmacro %}
+{% macro bag(p) %}
+<div class="art {{p.roast}}"><div class="pouch"><b>SecureShop</b><span>{{p.name}}</span><img src="/static/hills.svg" alt=""><small>{{p.roast|upper}} · 250 G</small></div></div>
+{% endmacro %}
+{% macro buy(p) %}
+<form method="post" action="/add/{{p.id}}">{{csrf()}}<input type="hidden" name="quantity" value="1"><button class="add" aria-label="Add {{p.name}} to cart" {% if not p.stock %}disabled{% endif %}>{{'+' if p.stock else '–'}}</button></form>
+{% endmacro %}
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SecureShop · Coffee roasters</title><link rel="stylesheet" href="/static/style.css"><script defer src="/static/app.js"></script></head>
+<body><header><nav><a class="brand" href="/"><svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><path fill="currentColor" d="M2 7L17 1l15 6v9q0 11-15 17Q2 27 2 16Z"/><ellipse cx="17" cy="16" rx="6" ry="10" fill="#e7f4ab" transform="rotate(35 17 16)"/><path d="M23 7Q14 11 17 16T11 25" stroke="currentColor" stroke-width="2" fill="none"/></svg>SecureShop</a>
+<a href="/#coffee">Shop</a>
+{% if g.user %}{% if g.user.admin %}<a href="/admin">Admin</a>{% endif %}<a href="/account">Account</a><form action="/logout" method="post">{{csrf()}}<button class="link">Sign out</button></form>
+{% else %}<a href="/login">Sign in</a>{% endif %}
+<a class="pill" href="/cart"><svg width="18" height="19" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 6h14l1 12H2Z M7 8V5a3 3 0 0 1 6 0v3"/></svg>Cart · {{count}}</a></nav></header>
+<main>{% for msg in get_flashed_messages() %}<p class="notice" role="status">{{msg}}</p>{% endfor %}
+{% block body %}{% endblock %}</main>
+<footer>SecureShop &nbsp; / &nbsp; Coffee roasters <a href="/">Back to shop ↑</a></footer></body></html>

@@ -1,0 +1,13 @@
+{% extends 'base.html' %}{% block body %}
+{% if not roast and not q %}
+<section class="hero"><div><small>SMALL-BATCH COFFEE</small><h1>Find your daily roast.</h1>
+<p>Whole beans, roasted fresh in 250 g bags.</p><a class="pill" href="#coffee">Explore coffees ↓</a></div></section>
+{% endif %}
+<section id="coffee"><div class="row"><h2>Our coffees <sup>{{products|length}}</sup></h2>
+<form class="search"><input type="hidden" name="roast" value="{{roast}}"><input type="search" name="q" placeholder="Search coffees or notes" aria-label="Search coffees" maxlength="80" value="{{q}}"><button class="link" aria-label="Search"><svg width="22" height="22" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" fill="none"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg></button></form></div>
+<div class="tabs">{% for r in ('',)+roasts %}<a class="{{'on' if roast==r}}" href="{{url_for('home',roast=r,q=q)}}#coffee">{{r or 'All'}}</a>{% endfor %}</div>
+<div class="grid">{% for p in products %}
+<article><a href="/product/{{p.id}}">{{bag(p)}}<small>{{p.roast|upper}}{{' · SOLD OUT' if not p.stock}}</small><h3>{{p.name}}</h3></a><p>{{p.notes}}</p><div class="row"><strong>{{p.price|money}}</strong>{{buy(p)}}</div></article>
+{% else %}<p>No coffees found. <a href="/">Clear filters</a></p>{% endfor %}</div></section>
+<section class="banner"><div><h2>Save 15% on a bag or a box.</h2>Join the newsletter for a one-time coupon.</div><form method="post" action="/newsletter">{{csrf()}}<button>{{'Join newsletter' if g.user else 'Sign in to join'}} →</button></form></section>
+{% endblock %}

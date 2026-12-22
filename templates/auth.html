@@ -1,0 +1,17 @@
+{% extends 'base.html' %}{% block body %}<section class="panel narrow">
+{% if verify or seed %}<h2>{{'Set up authenticator' if seed else 'Verify your sign-in'}}</h2>
+{% if seed %}<p>Enter this setup key in your authenticator app and confirm the first code.</p><code>{{seed}}</code>
+{% elif totp %}<p>Enter the current code from your authenticator.</p>
+{% else %}<p>Enter the six-digit code {{'sent to your email' if config.MAIL else 'printed in the local server terminal'}}. It expires in five minutes.</p>{% endif %}
+<form method="post">{{csrf()}}<label>Verification code<input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" required></label><button>Verify</button></form>
+{% if passkey %}<form data-key="/second">{{csrf()}}<button>Use passkey</button></form>{% endif %}
+{% else %}
+<h2>{{'Create account' if register else 'Welcome back'}}</h2>
+<form method="post">{{csrf()}}{% if register %}<label>Name<input name="name" maxlength="80" required></label>{% endif %}
+<label>Email<input type="email" name="email" autocomplete="username" maxlength="254" required></label>
+<label>Password · 12–128 characters<input type="password" autocomplete="{{'new' if register else 'current'}}-password" name="password" minlength="12" maxlength="128" required></label>
+<input name="rhythm" type="hidden"><p class="hint">For sign-in alerts, we record your network address and average time between keystrokes for 30 days.</p>
+<button>{{'Create account' if register else 'Sign in'}} →</button></form>
+{% if config.SAML %}<form method="post" action="/sso">{{csrf()}}<button>Institutional sign-in</button></form>{% endif %}
+<p><a href="{{'/login' if register else '/register'}}">{{'Already registered? Sign in' if register else 'New here? Create an account'}}</a></p>
+{% endif %}</section>{% endblock %}
