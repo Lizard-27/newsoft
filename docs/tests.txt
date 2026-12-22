@@ -1,15 +1,31 @@
+test_passkey_roundtrip (test_protocols.Protocols.test_passkey_roundtrip) ... ok
+test_signed_local_federation (test_protocols.Protocols.test_signed_local_federation) ... <project>\.venv\Lib\site-packages\onelogin\saml2\utils.py:450: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+  data = datetime.utcnow() + timedelta
+<project>\.venv\Lib\site-packages\onelogin\saml2\utils.py:428: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+  return calendar.timegm(datetime.utcnow().utctimetuple())
+<project>\.venv\Lib\site-packages\onelogin\saml2\utils.py:394: DeprecationWarning: datetime.datetime.utcfromtimestamp() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.fromtimestamp(timestamp, datetime.UTC).
+  data = datetime.utcfromtimestamp(float(time))
+ok
 test_admin (test_shop.Store.test_admin) ... ok
+test_admin_revokes_pending (test_shop.Store.test_admin_revokes_pending) ... ok
+test_atomic_rollback (test_shop.Store.test_atomic_rollback) ... ok
 test_behavior (test_shop.Store.test_behavior) ... ok
 test_browser_controls (test_shop.Store.test_browser_controls) ... ok
 test_challenge_limit (test_shop.Store.test_challenge_limit) ... ok
 test_checkout_boundaries (test_shop.Store.test_checkout_boundaries) ... ok
+test_coupon_replacement (test_shop.Store.test_coupon_replacement) ... ok
 test_credit_coupon_receipt (test_shop.Store.test_credit_coupon_receipt) ... ok
 test_key_and_totp (test_shop.Store.test_key_and_totp) ... ok
+test_mail_delivery (test_shop.Store.test_mail_delivery) ... ok
+test_network_notice (test_shop.Store.test_network_notice) ... ok
+test_policy_boundaries (test_shop.Store.test_policy_boundaries) ... ok
+test_policy_inventory (test_shop.Store.test_policy_inventory) ... ok
+test_response_headers (test_shop.Store.test_response_headers) ... ok
 test_session_expiry (test_shop.Store.test_session_expiry) ... ok
 test_simultaneous_payment (test_shop.Store.test_simultaneous_payment) ... ok
 test_storefront (test_shop.Store.test_storefront) ... ok
 
 ----------------------------------------------------------------------
-Ran 10 tests in 5.056s
+Ran 20 tests in 9.083s
 
 OK

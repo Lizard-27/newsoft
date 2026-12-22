@@ -1,5 +1,7 @@
 import io
+import json
 import re
+import smtplib
 import sqlite3
 import tempfile
 import unittest
@@ -10,6 +12,7 @@ from unittest.mock import patch
 
 import pyotp
 
+from policy import MEMBERS, PUBLIC, context_allowed, load_policy
 from shop import create_app
 
 
@@ -234,3 +237,134 @@ class Store(unittest.TestCase):
         self.assertEqual(self.c.get("/account").location, "/login")
         self.assertEqual(self.post("/newsletter").location, "/login")
         self.assertEqual(self.one("SELECT count(*) FROM coupons"), 0)
+
+    def test_policy_boundaries(self):
+        sample = Path("access.example.json").read_text()
+        path = Path(self.folder.name) / "access.json"
+        path.write_text(sample)
+        policy = load_policy(path.parent)
+        peer = "127.0.0.1"
+        self.assertTrue(context_allowed(policy, peer, 8))
+        self.assertTrue(context_allowed(policy, peer, 17))
+        self.assertFalse(context_allowed(policy, peer, 18))
+        self.assertFalse(context_allowed(policy, "192.0.2.1", 12))
+        policy["sites"][peer] = [35, 32]
+        self.assertFalse(context_allowed(policy, peer, 12))
+        self.app.config["ACCESS"] = policy
+        self.assertEqual(self.c.get("/account").status_code, 403)
+        self.assertEqual(self.c.get("/").status_code, 200)
+        self.assertEqual(self.post("/logout").location, "/")
+        self.assertEqual(self.c.get("/login").status_code, 403)
+        bad = json.loads(sample)
+        bad["hours"] = [16, 10]
+        path.write_text(json.dumps(bad))
+        with self.assertRaises(ValueError):
+            load_policy(path.parent)
+
+    def test_policy_inventory(self):
+        names = {rule.endpoint for rule in self.app.url_map.iter_rules()}
+        self.assertEqual(names - (PUBLIC | MEMBERS), set())
+        self.assertTrue(MEMBERS.issubset(names))
+        self.post("/logout")
+        for path in ["/account", "/orders/1", "/cart", "/admin"]:
+            self.assertEqual(self.c.get(path).location, "/login")
+
+    def test_admin_revokes_pending(self):
+        self.db.execute("UPDATE users SET admin=1")
+        self.db.commit()
+        admin = self.c
+        self.c = self.app.test_client()
+        self.email = "queued@secureshop.example"
+        code = self.start("/register")
+        customer = self.c
+        self.c = admin
+        for _ in range(2):
+            self.assertEqual(self.post("/admin", action="user", id=2).status_code, 302)
+        self.c = customer
+        self.assertEqual(self.post("/verify", code=code).status_code, 403)
+        self.assertEqual(self.c.get("/account").location, "/login")
+
+    def test_coupon_replacement(self):
+        self.db.executemany(
+            "INSERT INTO coupons(code,percent) VALUES(?,?)",
+            [("FIRST", 10), ("SECOND", 20)],
+        )
+        self.db.commit()
+        self.post("/add/2", quantity=1)
+        for code, total in [
+            ("FIRST", "14.40"),
+            ("SECOND", "12.80"),
+            ("FIRST", "14.40"),
+        ]:
+            self.post("/cart", action="apply", code=code)
+            self.assertIn(("$" + total).encode(), self.c.get("/cart").data)
+        token = self.review()
+        self.db.execute("UPDATE coupons SET active=0")
+        self.db.commit()
+        self.assertEqual(self.post("/cart", action="pay", token=token).status_code, 409)
+        self.assertEqual(self.one("SELECT count(*) FROM orders"), 0)
+
+    def test_atomic_rollback(self):
+        self.post("/add/2", quantity=1)
+        token = self.review()
+        self.db.execute(
+            "CREATE TRIGGER stop_order BEFORE INSERT ON orders BEGIN SELECT RAISE(ABORT,'test interruption'); END"
+        )
+        self.db.commit()
+        self.assertEqual(self.post("/cart", action="pay", token=token).status_code, 409)
+        self.assertEqual(self.one("SELECT stock FROM products WHERE id=2"), 30)
+        self.assertEqual(self.one("SELECT credit FROM users"), 10000)
+        self.assertEqual(self.one("SELECT count(*) FROM orders"), 0)
+        self.assertIn(b"$16.00", self.c.get("/cart").data)
+
+    @patch.dict(
+        "os.environ",
+        SHOP_SMTP_HOST="mail.example.org",
+        SHOP_SMTP_USER="store@example.org",
+        SHOP_SMTP_PASSWORD="fixture",
+    )
+    @patch("identity.smtplib.SMTP_SSL")
+    def test_mail_delivery(self, transport):
+        self.app.config["MAIL"] = True
+        mail = transport.return_value.__enter__.return_value.send_message
+        mail.side_effect = smtplib.SMTPException()
+        self.assertEqual(self.post("/newsletter").status_code, 503)
+        self.assertEqual(self.one("SELECT count(*) FROM coupons"), 0)
+        mail.side_effect = None
+        self.post("/newsletter")
+        self.post("/newsletter")
+        self.assertEqual(mail.call_count, 2)
+        message = mail.call_args.args[0]
+        self.assertEqual(message["To"], self.email)
+        self.assertIn(self.one("SELECT code FROM coupons"), message.get_content())
+        self.post("/logout")
+        self.post("/login", email=self.email, password=self.password)
+        self.assertIn("Your code is", mail.call_args.args[0].get_content())
+
+    def test_network_notice(self):
+        self.db.execute("UPDATE events SET ip='192.0.2.10' WHERE risk IS NOT NULL")
+        self.db.commit()
+        self.post("/logout")
+        self.post("/verify", code=self.start("/login"))
+        self.assertIn(b"Network changed", self.c.get("/account").data)
+
+    def test_response_headers(self):
+        for path in [
+            "/",
+            "/account",
+            "/admin",
+            "/cart",
+            "/product/1",
+            "/orders/1",
+            "/static/style.css",
+        ]:
+            response = self.c.get(path)
+            with self.subTest(path=path):
+                self.assertIn(
+                    "default-src 'self'", response.headers["Content-Security-Policy"]
+                )
+                self.assertEqual(response.headers["X-Frame-Options"], "DENY")
+                self.assertEqual(response.headers["Cache-Control"], "no-store")
+                self.assertEqual(response.headers["Referrer-Policy"], "no-referrer")
+                self.assertEqual(response.headers["X-Content-Type-Options"], "nosniff")
+                response.close()

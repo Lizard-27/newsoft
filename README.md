@@ -1,6 +1,6 @@
 # SecureShop · CET431
 
-A local coffee store built with Python 3.12, Flask and SQLite. Prices and balances are simulated USD. No payment gateway, shipment or newsletter mailing service is connected. Subscription saves an account-bound coupon.
+A local coffee store built with Python 3.12, Flask and SQLite. Prices and balances are simulated USD. No payment gateway or shipment service is connected. Subscription saves an account-bound coupon. Optional SMTP sends a welcome email with the code.
 
 ## Run on Windows
 
@@ -25,12 +25,13 @@ The browser receives server-rendered Jinja pages, local CSS, SVG and a small JS 
 
 | Component | Responsibility |
 |---|---|
-| shop.py | App factory, form validation, session lookup, shared role checks, catalogue, cart, pricing, receipts and admin |
+| shop.py | App factory, form validation, session lookup, catalogue, cart, pricing, receipts and admin |
+| policy.py | Route allowlists, staff role checks and optional site and hour restrictions |
 | identity.py | Account confirmation, password verification, session rotation, OTP, WebAuthn and anomaly notices |
 | federation.py | Optional SAML service provider for pre-linked customers |
 | schema.sql | Users, products, private or public coupons, immutable order snapshots, sessions, sign-in events and SAML replay records |
 | templates/ and static/ | Forms, responsive UI, original artwork and browser credential calls |
-| test_shop.py | Integration checks using temporary databases and Flask clients |
+| test_shop.py and test_protocols.py | Integration checks using temporary databases and Flask clients |
 
 Each POST acquires a SQLite write transaction before session and account lookup. Payment reconstructs the bill, requires the session's reviewed quote and checks credit and stock. Order insertion, stock changes, credit debit and cart clearing commit together. Errors roll back. Receipts query by both order ID and buyer ID. Admin can disable customers, edit or hide products and manage coupon rates and availability. Existing receipts retain the original item names and prices.
 
@@ -38,12 +39,23 @@ Each POST acquires a SQLite write transaction before session and account lookup.
 
 ```powershell
 .\.venv\Scripts\python.exe -m unittest -v
-.\.venv\Scripts\bandit.exe shop.py identity.py federation.py
+.\.venv\Scripts\bandit.exe shop.py identity.py policy.py federation.py
 ```
 
-Open [the nine-page design and coverage report](docs/design.html) in a browser and print at A4, 100%, with browser headers and footers disabled. See [evidence](docs/evidence.md), [team report worksheet](docs/red-team.md) and [demo guide](docs/demo.md). The repository is a generated starting implementation. Review and adapt it, disclose assistance as required, and preserve each member's own commits. No student activity or external testing is represented as complete.
+Open the [nine-page design and coverage report](docs/Security-Design.pdf) and the [evidence report](docs/Attack-Evidence.pdf). See [evidence](docs/evidence.md), [team report worksheet](docs/red-team.md) and [demo guide](docs/demo.md). The repository is a generated starting implementation. Review and adapt it, disclose assistance as required, and preserve each member's own commits. No student activity or external testing is represented as complete.
+
+The local suite has 20 tests. The two tests in test_protocols.py generate temporary identities and exercise real library verification without contacting an IdP or using a physical device. OneLogin may print Python datetime deprecation warnings. For an independent installation of the two custom lint rules, use the following commands from this folder.
+
+```powershell
+python -m venv .quality
+python -m pip --python .quality install semgrep==1.190.0
+.\.quality\Scripts\semgrep.exe scan --metrics=off --disable-version-check --config rules.yml shop.py identity.py policy.py federation.py
+```
 
 ## Optional integrations
+
+- To enable access restrictions for the demo, copy access.example.json to instance/access.json and restart. Replace the illustrative location with a verified site map and choose local hours. The example allows 08:00 inclusive to 18:00 exclusive. Unlisted peers are denied. Public product browsing and logout stay available. Rename the file and restart to return to advisory mode. Only the server's peer address is used. Do not rely on this mapping behind an unconfigured proxy.
+- When SAML is configured, the service-provider metadata endpoint is /metadata. The test fixture demonstrates the expected settings using a transient certificate. Never deploy its keys or identifiers.
 
 - Under **Account → Sign-in security**, use a disposable account to set up an authenticator with the manual key. Wait for the next 30-second code after enrollment. There is no self-service recovery. A registered passkey can satisfy the second step on a compatible browser at localhost. Console codes remain an alternative until TOTP enrollment.
 - To deliver real confirmation codes instead of terminal output, supply SHOP_SMTP_HOST, SHOP_SMTP_USER (sender address) and SHOP_SMTP_PASSWORD as private environment variables. This uses SMTP over TLS on port 465. Test only with accounts you control. The sample .example addresses cannot receive mail.
@@ -54,4 +66,8 @@ Open [the nine-page design and coverage report](docs/design.html) in a browser a
 
 Course materials supplied by the user, CET431 Fall 2026 project brief and Labs 1–5, 7–9, informed the requirements and scenarios. No Lab 6 file was supplied. Source and original illustrations were generated with OpenAI Codex. Dependencies and versions are recorded in requirements.txt.
 
-[Flask and Jinja](https://flask.palletsprojects.com/) · [Werkzeug](https://werkzeug.palletsprojects.com/) · [Flask-WTF](https://flask-wtf.readthedocs.io/) · [SQLite](https://sqlite.org/) · [Waitress](https://docs.pylonsproject.org/projects/waitress/) · [email-validator](https://pypi.org/project/email-validator/) · [PyOTP](https://pyauth.github.io/pyotp/) · [WebAuthn](https://github.com/duo-labs/py_webauthn) · [OneLogin](https://github.com/SAML-Toolkits/python3-saml) · [Bandit](https://bandit.readthedocs.io/) · [Ruff](https://docs.astral.sh/ruff/).
+[Flask and Jinja](https://flask.palletsprojects.com/) · [Werkzeug](https://werkzeug.palletsprojects.com/) · [Flask-WTF](https://flask-wtf.readthedocs.io/) · [SQLite](https://sqlite.org/) · [Waitress](https://docs.pylonsproject.org/projects/waitress/) · [email-validator](https://pypi.org/project/email-validator/) · [PyOTP](https://pyauth.github.io/pyotp/) · [WebAuthn](https://github.com/duo-labs/py_webauthn) · [OneLogin](https://github.com/SAML-Toolkits/python3-saml) · [Bandit](https://bandit.readthedocs.io/) · [Ruff](https://docs.astral.sh/ruff/) · [Semgrep](https://semgrep.dev/) · [cryptography](https://cryptography.io/) · [cbor2](https://pypi.org/project/cbor2/) · [ReportLab](https://www.reportlab.com/).
+
+## Phase 2 checklist
+
+See [Phase 2 handoff](docs/phase2.md) for remaining course evidence. On Windows, double-click **Check SecureShop.cmd** after setup to reproduce the developer checks. Semgrep runs when its separate environment is installed.

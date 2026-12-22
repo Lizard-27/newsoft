@@ -1,0 +1,15 @@
+rules:
+  - id: secureshop-bound-sql
+    languages: [python]
+    severity: ERROR
+    message: Keep SQL statements constant and pass values as parameters.
+    pattern-either:
+      - pattern: $OBJ.execute(f"...")
+      - pattern: $OBJ.executemany(f"...")
+      - pattern: db(f"...")
+      - pattern: $OBJ.execute($A + $B)
+  - id: secureshop-debug-off
+    languages: [python]
+    severity: ERROR
+    message: Debug mode must stay disabled.
+    pattern: $APP.run(..., debug=True, ...)
