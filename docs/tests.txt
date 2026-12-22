@@ -1,0 +1,15 @@
+test_admin (test_shop.Store.test_admin) ... ok
+test_behavior (test_shop.Store.test_behavior) ... ok
+test_browser_controls (test_shop.Store.test_browser_controls) ... ok
+test_challenge_limit (test_shop.Store.test_challenge_limit) ... ok
+test_checkout_boundaries (test_shop.Store.test_checkout_boundaries) ... ok
+test_credit_coupon_receipt (test_shop.Store.test_credit_coupon_receipt) ... ok
+test_key_and_totp (test_shop.Store.test_key_and_totp) ... ok
+test_session_expiry (test_shop.Store.test_session_expiry) ... ok
+test_simultaneous_payment (test_shop.Store.test_simultaneous_payment) ... ok
+test_storefront (test_shop.Store.test_storefront) ... ok
+
+----------------------------------------------------------------------
+Ran 10 tests in 5.056s
+
+OK
